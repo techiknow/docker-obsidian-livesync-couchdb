@@ -1,14 +1,7 @@
-FROM docker.io/couchdb:3.5.0
+FROM docker.io/couchdb:3.5.1
 
 # Add metadata labels for Docker Hub integration
 LABEL org.opencontainers.image.title="CouchDB for Obsidian LiveSync"
-LABEL org.opencontainers.image.description="A Docker container that configures CouchDB specifically for use with Obsidian LiveSync, automating the setup process by parsing the bash script provided by obsidian-livesync's maintainer"
-LABEL org.opencontainers.image.url="https://hub.docker.com/r/oleduc/docker-obsidian-livesync-couchdb"
-LABEL org.opencontainers.image.source="https://github.com/oleduc/docker-obsidian-livesync-couchdb"
-LABEL org.opencontainers.image.documentation="https://github.com/oleduc/docker-obsidian-livesync-couchdb#readme"
-LABEL org.opencontainers.image.licenses="MIT"
-LABEL org.opencontainers.image.authors="oleduc"
-LABEL org.opencontainers.image.vendor="oleduc"
 
 # Install dependencies
 RUN apt-get update && apt-get install -y \
@@ -17,7 +10,7 @@ RUN apt-get update && apt-get install -y \
     unzip \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Deno
+# Install Deno (only needed at build time)
 RUN curl -fsSL https://deno.land/install.sh | sh
 
 # Add Deno to the PATH
@@ -31,14 +24,31 @@ WORKDIR /scripts
 
 # Copy the TypeScript script into the container
 COPY couchdb-setup.ts .
+# Copy the couchdb setup scripts
+COPY couchdb-init.sh .
+COPY generate_setupuri.ts .
 
-# Download the couchdb-init.sh script
-RUN curl -fsSL https://raw.githubusercontent.com/vrtmrz/obsidian-livesync/main/utils/couchdb/couchdb-init.sh -o couchdb-init.sh
-RUN curl -fsSL https://raw.githubusercontent.com/vrtmrz/obsidian-livesync/main/utils/flyio/generate_setupuri.ts -o generate_setupuri.ts
+# Make scripts executable
+RUN chmod +x /scripts/couchdb-init.sh
 
 # Update the couchDB config from the couchdb-init script provided by the plugin maintainer
-RUN deno -A /scripts/couchdb-setup.ts
+# Use specific permissions instead of -A flag
+RUN deno run --allow-read --allow-write /scripts/couchdb-setup.ts
 
-ENV SERVER_DOMAIN=localhost
-ENV COUCHDB_USER=default
-ENV COUCHDB_DATABASE=default
+# Copy and set up the entrypoint script, runs couchdb-init.sh 
+COPY docker-entrypoint-init.sh /docker-entrypoint-init.sh
+RUN chmod +x /docker-entrypoint-init.sh
+
+# Remove Deno after build (optional - saves space but breaks if you need it at runtime)
+# RUN rm -rf /root/.deno
+
+# Add healthcheck
+HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
+  CMD curl -f http://localhost:5984/_up || exit 1
+
+# Expose CouchDB port (host mapping uses COUCHDB_PORT in docker-compose)
+EXPOSE 5984
+
+# Use our custom entrypoint
+ENTRYPOINT ["/docker-entrypoint-init.sh"]
+CMD ["/opt/couchdb/bin/couchdb"]

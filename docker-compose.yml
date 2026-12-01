@@ -1,0 +1,45 @@
+# Obsidian LiveSync CouchDB — one instance per .env file
+#
+#   docker-compose up --build -d
+#   docker-compose --env-file .env.vault12 up --build -d
+
+version: "3.7"
+
+services:
+  couchdb:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: obsidian-livesync-couchdb:${INSTANCE_NAME}
+    container_name: ${INSTANCE_NAME}-couchdb
+    restart: ${RESTART_POLICY:-always}
+    env_file:
+      - ${ENV_FILE:-.env}
+    environment:
+      - COUCHDB_USER=${COUCHDB_USER}
+      - COUCHDB_PASSWORD=${COUCHDB_PASSWORD}
+      - SERVER_URL=${SERVER_URL}
+      - COUCHDB_DATABASE=${COUCHDB_DATABASE}
+      - PASSPHRASE=${PASSPHRASE}
+      - URI_PASSPHRASE=${URI_PASSPHRASE:-}
+      - INSTANCE_NAME=${INSTANCE_NAME}
+      - COUCHDB_NODE=${COUCHDB_NODE:-_local}
+      - COUCHDB_PORT_INTERNAL=${COUCHDB_PORT_INTERNAL:-5984}
+      - COUCHDB_INIT_MAX_ATTEMPTS=${COUCHDB_INIT_MAX_ATTEMPTS:-30}
+    ports:
+      - "${COUCHDB_PORT:-5984}:5984"
+    volumes:
+      - ${COUCHDB_DATA}:/opt/couchdb/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5984/_up"]
+      interval: ${HEALTHCHECK_INTERVAL:-30s}
+      timeout: ${HEALTHCHECK_TIMEOUT:-10s}
+      retries: ${HEALTHCHECK_RETRIES:-3}
+      start_period: ${HEALTHCHECK_START_PERIOD:-40s}
+    networks:
+      - livesync
+
+networks:
+  livesync:
+    name: ols-${INSTANCE_NAME}-net
+    driver: bridge
