@@ -1,188 +1,97 @@
-#!/usr/bin/env deno run --allow-net --allow-read --allow-write
+#!/usr/bin/env deno run --allow-read
 
 /**
  * Compatibility test script for couchdb-setup.ts
- * Tests parsing logic against the remote couchdb-init.sh script
+ * Tests parsing logic against the local couchdb-init.sh script
  */
 
-// Note: Running in Deno container - imports will resolve correctly there
-import { assertEquals, assertExists } from "@std/assert";
-import { exit } from 'node:process';
+import { exit } from "node:process";
+import { parseScript, type Setting } from "./couchdb-setup.ts";
 
-interface Setting {
-  section: string;
-  key: string;
-  value: string;
-}
+const SCRIPT_FILE = "./couchdb-init.sh";
 
 interface TestResult {
   success: boolean;
   message: string;
-  details?: any;
+  details?: unknown;
 }
 
 /**
- * Downloads the remote couchdb-init.sh script
+ * Test that the parser extracts settings from the local script
  */
-async function fetchRemoteScript(): Promise<string> {
-  const response = await fetch(
-    "https://raw.githubusercontent.com/vrtmrz/obsidian-livesync/main/utils/couchdb/couchdb-init.sh"
-  );
-  
-  if (!response.ok) {
-    throw new Error(`Failed to fetch remote script: ${response.status}`);
-  }
-  
-  return await response.text();
-}
-
-/**
- * Parses curl commands from the bash script - matches couchdb-setup.ts logic
- */
-function parseScript(scriptContent: string): Setting[] {
-  const scriptLines = scriptContent.split("\n");
-  const settings: Setting[] = [];
-
-  for (const line of scriptLines) {
-    const trimmed = line.trim();
-
-    // Regex to match lines like:
-    // curl -X PUT "${hostname}/_node/${node}/_config/chttpd/require_valid_user" -d '"true"' ...
-    const match = trimmed.match(
-      /curl.*\/_node\/[^/]+\/_config\/([\w\-\/]+).*?-d\s+\'\"(.*?)\"\'.*$/i
-    );
-
-    if (match) {
-      const [, fullKey, value] = match;
-      
-      // "fullKey" looks like "chttpd/require_valid_user"
-      // Split on the first slash to separate section from key
-      const [section, key] = fullKey.split("/", 2);
-      
-      settings.push({ section, key, value });
-    }
-  }
-
-  return settings;
-}
-
-/**
- * Test that the regex pattern still matches the remote script format
- */
-async function testRegexCompatibility(): Promise<TestResult> {
-  try {
-    const remoteScript = await fetchRemoteScript();
-    const settings = parseScript(remoteScript);
-    
-    if (settings.length === 0) {
-      return {
-        success: false,
-        message: "No settings parsed from remote script - regex pattern may be outdated",
-        details: { scriptPreview: remoteScript.slice(0, 500) }
-      };
-    }
-
-    return {
-      success: true,
-      message: `Successfully parsed ${settings.length} settings from remote script`,
-      details: { settings: settings }
-    };
-  } catch (error) {
+function testRegexCompatibility(
+  settings: Setting[],
+  scriptContent: string
+): TestResult {
+  if (settings.length === 0) {
     return {
       success: false,
-      message: `Failed to test regex compatibility: ${error instanceof Error ? error.message : String(error)}`,
+      message: "No settings parsed from local script - regex pattern may be outdated",
+      details: { scriptPreview: scriptContent.slice(0, 500) },
     };
   }
+
+  return {
+    success: true,
+    message: `Successfully parsed ${settings.length} settings from ${SCRIPT_FILE}`,
+    details: { settings },
+  };
 }
 
 /**
  * Test specific expected configuration settings
  */
-async function testExpectedSettings(): Promise<TestResult> {
-  try {
-    const remoteScript = await fetchRemoteScript();
-    const settings = parseScript(remoteScript);
-    
-    // Expected settings that should be present in a typical CouchDB setup
-    const expectedKeys = [
-      "chttpd/require_valid_user",
-      "chttpd/max_http_request_size", 
-      "couchdb/max_document_size"
-    ];
-    
-    const foundKeys = settings.map(s => `${s.section}/${s.key}`);
-    const missingKeys = expectedKeys.filter(key => !foundKeys.includes(key));
-    
-    if (missingKeys.length > 0) {
-      return {
-        success: false,
-        message: `Missing expected configuration keys: ${missingKeys.join(", ")}`,
-        details: { found: foundKeys, expected: expectedKeys }
-      };
-    }
+function testExpectedSettings(settings: Setting[]): TestResult {
+  const expectedKeys = [
+    "chttpd/require_valid_user",
+    "chttpd/max_http_request_size",
+    "couchdb/max_document_size",
+  ];
 
-    return {
-      success: true,
-      message: "All expected configuration settings found",
-      details: { foundSettings: settings.length }
-    };
-  } catch (error) {
+  const foundKeys = settings.map((s) => `${s.section}/${s.key}`);
+  const missingKeys = expectedKeys.filter((key) => !foundKeys.includes(key));
+
+  if (missingKeys.length > 0) {
     return {
       success: false,
-      message: `Failed to test expected settings: ${error instanceof Error ? error.message : String(error)}`,
+      message: `Missing expected configuration keys: ${missingKeys.join(", ")}`,
+      details: { found: foundKeys, expected: expectedKeys },
     };
   }
+
+  return {
+    success: true,
+    message: "All expected configuration settings found",
+    details: { foundSettings: settings.length },
+  };
 }
 
 /**
- * Test for breaking changes in script format
+ * Test for breaking changes in local script format
  */
-async function testScriptFormat(): Promise<TestResult> {
-  try {
-    const remoteScript = await fetchRemoteScript();
-    
-    // Check for expected patterns in the script
-    const hasConfigEndpoint = remoteScript.includes("/_config/");
-    const hasCurlCommands = remoteScript.includes("curl");
-    const hasNodePath = remoteScript.includes("/_node/nonode@nohost/");
-    
-    const issues: string[] = [];
-    
-    if (!hasConfigEndpoint) issues.push("Missing _config endpoint references");
-    if (!hasCurlCommands) issues.push("Missing curl commands");
-    if (!hasNodePath) issues.push("Missing nonode@nohost path structure");
-    
-    if (issues.length > 0) {
-      return {
-        success: false,
-        message: `Script format issues detected: ${issues.join(", ")}`,
-        details: { issues }
-      };
-    }
+function testScriptFormat(scriptContent: string): TestResult {
+  const hasConfigEndpoint = scriptContent.includes("/_config/");
+  const hasCurlCommands = scriptContent.includes("curl");
+  const hasPutConfig = scriptContent.includes("_put_config");
 
-    return {
-      success: true,
-      message: "Script format appears compatible",
-    };
-  } catch (error) {
+  const issues: string[] = [];
+
+  if (!hasConfigEndpoint) issues.push("Missing _config endpoint references");
+  if (!hasCurlCommands) issues.push("Missing curl commands");
+  if (!hasPutConfig) issues.push("Missing _put_config helper calls");
+
+  if (issues.length > 0) {
     return {
       success: false,
-      message: `Failed to test script format: ${error instanceof Error ? error.message : String(error)}`,
+      message: `Script format issues detected: ${issues.join(", ")}`,
+      details: { issues },
     };
   }
-}
 
-/**
- * Save remote script locally for manual inspection
- */
-async function saveRemoteScript(): Promise<void> {
-  try {
-    const remoteScript = await fetchRemoteScript();
-    await Deno.writeTextFile("./downloaded-couchdb-init.sh", remoteScript);
-    console.log("✓ Remote script saved as downloaded-couchdb-init.sh");
-  } catch (error) {
-    console.log(`✗ Failed to save remote script: ${error instanceof Error ? error.message : String(error)}`);
-  }
+  return {
+    success: true,
+    message: "Script format appears compatible",
+  };
 }
 
 /**
@@ -190,23 +99,47 @@ async function saveRemoteScript(): Promise<void> {
  */
 async function generateReport(): Promise<boolean> {
   console.log("🔍 CouchDB Setup Compatibility Test");
-  console.log("=" .repeat(50));
-  
+  console.log("=".repeat(50));
+
+  let scriptContent: string;
+  let settings: Setting[];
+
+  try {
+    scriptContent = await Deno.readTextFile(SCRIPT_FILE);
+    settings = parseScript(SCRIPT_FILE);
+  } catch (error) {
+    console.log(
+      `💥 ERROR: Failed to read/parse ${SCRIPT_FILE}: ${
+        error instanceof Error ? error.message : String(error)
+      }`
+    );
+    return false;
+  }
+
   const tests = [
-    { name: "Regex Pattern Compatibility", test: testRegexCompatibility },
-    { name: "Expected Settings Validation", test: testExpectedSettings },
-    { name: "Script Format Check", test: testScriptFormat }
+    {
+      name: "Regex Pattern Compatibility",
+      test: () => testRegexCompatibility(settings, scriptContent),
+    },
+    {
+      name: "Expected Settings Validation",
+      test: () => testExpectedSettings(settings),
+    },
+    {
+      name: "Script Format Check",
+      test: () => testScriptFormat(scriptContent),
+    },
   ];
-  
+
   let allPassed = true;
-  
+
   for (const { name, test } of tests) {
     console.log(`\n📋 ${name}`);
     console.log("-".repeat(30));
-    
+
     try {
-      const result = await test();
-      
+      const result = test();
+
       if (result.success) {
         console.log(`✅ PASS: ${result.message}`);
         if (result.details) {
@@ -220,33 +153,32 @@ async function generateReport(): Promise<boolean> {
         allPassed = false;
       }
     } catch (error) {
-      console.log(`💥 ERROR: ${error instanceof Error ? error.message : String(error)}`);
+      console.log(
+        `💥 ERROR: ${error instanceof Error ? error.message : String(error)}`
+      );
       allPassed = false;
     }
   }
-  
+
   console.log("\n" + "=".repeat(50));
-  console.log(`🎯 Overall Result: ${allPassed ? "✅ COMPATIBLE" : "❌ INCOMPATIBLE"}`);
-  
+  console.log(
+    `🎯 Overall Result: ${allPassed ? "✅ COMPATIBLE" : "❌ INCOMPATIBLE"}`
+  );
+
   if (!allPassed) {
     console.log("\n⚠️  Action Required:");
-    console.log("   - Review the downloaded script for changes");
+    console.log(`   - Review ${SCRIPT_FILE} for format changes`);
     console.log("   - Update regex patterns in couchdb-setup.ts if needed");
     console.log("   - Test with actual CouchDB configuration");
-    return false
+    return false;
   }
-  return true
+  return true;
 }
 
 // Main execution
 if (import.meta.main) {
   console.log("🚀 Starting compatibility test...\n");
-  
-  await saveRemoteScript();
+
   const isSuccess = await generateReport();
-  
-  console.log("\n📝 Recommendation:");
-  console.log("   Run this test regularly to ensure ongoing compatibility");
-  console.log("   especially before deploying new versions.");
-  exit(Number(!isSuccess))
+  exit(Number(!isSuccess));
 }

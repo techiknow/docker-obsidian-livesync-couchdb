@@ -1,0 +1,46 @@
+# Shared Obsidian LiveSync CouchDB — single container serving multiple vaults
+#
+#   GIT_HASH=$(git rev-parse --short HEAD) docker compose up -d --build
+
+services:
+  couchdb:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        GIT_HASH: ${GIT_HASH:-}
+    image: obsidian-livesync-couchdb:${GIT_HASH:-local}
+    container_name: ${COMPOSE_PROJECT_NAME:-obsidian-livesync-couchdb}
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - COUCHDB_USER=${COUCHDB_USER}
+      - COUCHDB_PASSWORD=${COUCHDB_PASSWORD}
+      - SERVER_URL=${SERVER_URL}
+      - COUCHDB_DATABASE=${COUCHDB_DATABASE:-}
+      - PASSPHRASE=${PASSPHRASE:-}
+      - URI_PASSPHRASE=${URI_PASSPHRASE:-}
+      - INSTANCE_NAME=${INSTANCE_NAME:-couchdb}
+      - COUCHDB_NODE=${COUCHDB_NODE:-_local}
+      - COUCHDB_PORT_INTERNAL=${COUCHDB_PORT_INTERNAL:-5984}
+      - COUCHDB_INIT_MAX_ATTEMPTS=${COUCHDB_INIT_MAX_ATTEMPTS:-30}
+    volumes:
+      - ${COUCHDB_DATA:-./data}:/opt/couchdb/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:5984/_up"]
+      interval: ${HEALTHCHECK_INTERVAL:-30s}
+      timeout: ${HEALTHCHECK_TIMEOUT:-10s}
+      retries: ${HEALTHCHECK_RETRIES:-3}
+      start_period: ${HEALTHCHECK_START_PERIOD:-40s}
+    networks:
+      - proxy_net
+      # Uncomment to share this CouchDB instance internally with other stacks:
+      # - services_net
+
+networks:
+  proxy_net:
+    external: true
+  # services_net:
+  #   external: true

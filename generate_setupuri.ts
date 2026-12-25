@@ -149,7 +149,7 @@ function requireEnv(name: string): string {
 const URIBASE = "obsidian://setuplivesync?settings=";
 
 async function main() {
-    const uri_passphrase = Deno.env.get("URI_PASSPHRASE") ?? friendlyString();
+    const uri_passphrase = Deno.env.get("URI_PASSPHRASE") || friendlyString();
 
     const conf = {
         couchDB_URI: requireEnv("SERVER_URL"),

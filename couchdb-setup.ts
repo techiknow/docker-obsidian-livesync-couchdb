@@ -8,7 +8,7 @@ import * as path from "node:path";
  * @property key - The specific config key (e.g., "require_valid_user").
  * @property value - The value to set (e.g., "true").
  */
-interface Setting {
+export interface Setting {
   section: string;
   key: string;
   value: string;
@@ -27,7 +27,7 @@ const CONFIG_FILE = path.resolve("/opt/couchdb/etc/local.ini");
 const SCRIPT_FILE = path.resolve("./couchdb-init.sh");
 
 /**
- * Parses the given Bash script, looking for `curl` commands
+ * Parses the given Bash script, looking for `_put_config` calls
  * that configure CouchDB via the `_config` endpoint. It then
  * extracts each setting's section, key, and value.
  *
@@ -35,7 +35,7 @@ const SCRIPT_FILE = path.resolve("./couchdb-init.sh");
  * @returns An array of `Setting` objects representing the configuration.
  * @throws If the file does not exist.
  */
-function parseScript(filePath: string): Setting[] {
+export function parseScript(filePath: string): Setting[] {
   if (!fs.existsSync(filePath)) {
     throw new Error(`Script file not found: ${filePath}`);
   }
@@ -47,17 +47,18 @@ function parseScript(filePath: string): Setting[] {
     const trimmed = line.trim();
 
     // Regex to match lines like:
-    // curl -X PUT "${hostname}/_node/${node}/_config/chttpd/require_valid_user" -d '"true"' ...
+    // _put_config "chttpd/require_valid_user" '"true"'
     const match = trimmed.match(
-      /curl.*\/_node\/[^/]+\/_config\/([\w\-\/]+).*?-d\s+\'\"(.*?)\"\'.*$/i
+      /^_put_config\s+"([\w\-\/]+)"\s+'"(.*)"'\s*$/
     );
 
     if (match) {
-      const [, fullKey, value] = match;
+      const [, fullKey, rawValue] = match;
 
       // "fullKey" looks like "chttpd/require_valid_user"
       // Split on the first slash to separate section from key
       const [section, key] = fullKey.split("/", 2);
+      const value = rawValue.replace(/\\"/g, '"');
 
       settings.push({ section, key, value });
     }
@@ -213,14 +214,16 @@ function finalizeSection(
 
 // --- SCRIPT EXECUTION ---
 
-try {
-  console.log("Parsing settings from the Bash script...");
-  const settings = parseScript(SCRIPT_FILE);
+if (import.meta.main) {
+  try {
+    console.log("Parsing settings from the Bash script...");
+    const settings = parseScript(SCRIPT_FILE);
 
-  console.log("Updating CouchDB configuration...");
-  updateConfig(CONFIG_FILE, settings);
+    console.log("Updating CouchDB configuration...");
+    updateConfig(CONFIG_FILE, settings);
 
-  console.log("Configuration update complete.");
-} catch (error) {
-  console.error(`Error: ${(error as Error).message}`);
+    console.log("Configuration update complete.");
+  } catch (error) {
+    console.error(`Error: ${(error as Error).message}`);
+  }
 }

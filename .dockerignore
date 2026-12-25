@@ -1,18 +1,27 @@
-# Git
+# Git & CI
 .git
 .gitignore
 .github
+.github.ignore
 
-# Documentation
-README.md
-*.md
+# Environment secrets
+.env
+.env.*
+!.env.example
 
-# Development files
+# Persistent CouchDB data & OS/IDE artifacts
+data/
+.couchdb-data*
+.DS_Store
 .vscode
 .idea
 
-# CI/CD
-.github/workflows
+# Documentation & tests
+README.md
+*.md
+test.Dockerfile
+test-compatibility.ts
+run-compatibility-test.sh
 
 # Temporary files
 *.tmp

@@ -30,7 +30,7 @@ provide_manual_instructions() {
     echo "If container builds fail, you can run the test manually:"
     echo ""
     echo "1. Install Deno: curl -fsSL https://deno.land/install.sh | sh"
-    echo "2. Run the test: deno run --allow-net --allow-read --allow-write test-compatibility.ts"
+    echo "2. Run the test: deno run --allow-read test-compatibility.ts"
     echo ""
     echo "Or use a different container runtime:"
     echo "- Try Docker instead of Podman"
