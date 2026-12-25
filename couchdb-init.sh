@@ -80,8 +80,7 @@ _put_config() {
   done
 }
 
-_put_config "chttpd/require_valid_user" '"true"'
-_put_config "chttpd_auth/require_valid_user" '"true"'
+_put_config "chttpd/require_valid_user_except_for_up" '"true"'
 _put_config "httpd/WWW-Authenticate" '"Basic realm=\"couchdb\""'
 _put_config "httpd/enable_cors" '"true"'
 _put_config "chttpd/enable_cors" '"true"'

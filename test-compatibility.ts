@@ -43,7 +43,7 @@ function testRegexCompatibility(
  */
 function testExpectedSettings(settings: Setting[]): TestResult {
   const expectedKeys = [
-    "chttpd/require_valid_user",
+    "chttpd/require_valid_user_except_for_up",
     "chttpd/max_http_request_size",
     "couchdb/max_document_size",
   ];
