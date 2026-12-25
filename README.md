@@ -4,7 +4,7 @@ Single shared CouchDB 3.5.1 container configured for [Obsidian LiveSync](https:/
 
 ---
 
-## 1. Host & Dockge Setup (`/opt/stacks/docker-obsidian-livesync-couchdb`)
+## 1. Host & Dockge Setup (`/opt/stacks/docker-docker-obsidian-livesync-couchdb`)
 
 1. Ensure the shared external Docker network exists:
    ```bash
@@ -12,7 +12,7 @@ Single shared CouchDB 3.5.1 container configured for [Obsidian LiveSync](https:/
    ```
    *(Optional: if other stacks on this host will connect to CouchDB internally without going through NPM, also run `docker network create services_net` and uncomment `services_net` in `compose.yaml`.)*
 
-2. Clone or add the stack in Dockge at `/opt/stacks/docker-obsidian-livesync-couchdb` (stack name must match `COMPOSE_PROJECT_NAME=obsidian-livesync-couchdb`).
+2. Clone or add the stack in Dockge at `/opt/stacks/docker-docker-obsidian-livesync-couchdb` (stack name must match `COMPOSE_PROJECT_NAME=docker-obsidian-livesync-couchdb`).
 
 3. Create and lock down `.env`:
    ```bash
@@ -35,7 +35,7 @@ Create a Proxy Host in NPM on `proxy_net`:
 
 - **Domain Names**: `sync.example.com` (must match `SERVER_URL` in `.env`)
 - **Scheme**: `http`
-- **Forward Hostname / IP**: `obsidian-livesync-couchdb`
+- **Forward Hostname / IP**: `docker-obsidian-livesync-couchdb`
 - **Forward Port**: `5984`
 - **Websockets Support**: Enabled
 - **SSL**: Request/assign TLS certificate + enable **Force SSL**, **HTTP/2 Support**, and **HSTS**
@@ -55,14 +55,14 @@ All vaults share the same `SERVER_URL` and CouchDB container, isolated by **data
 ### Create a Vault Database
 *(Obsidian LiveSync can auto-create the database when using admin credentials, or you can pre-create it explicitly inside the container:)*
 ```bash
-docker exec obsidian-livesync-couchdb \
+docker exec docker-obsidian-livesync-couchdb \
   curl -fsS -u "${COUCHDB_USER}:${COUCHDB_PASSWORD}" -X PUT "http://127.0.0.1:5984/vault_work"
 ```
 
 ### Generate an Obsidian Setup URI per Vault
 Default vault (reads `COUCHDB_DATABASE` and `PASSPHRASE` from `.env`):
 ```bash
-docker exec obsidian-livesync-couchdb \
+docker exec docker-obsidian-livesync-couchdb \
   deno run --allow-env --allow-net /scripts/generate_setupuri.ts
 ```
 
@@ -71,7 +71,7 @@ Additional vault (override database name and passphrase without restarting Couch
 docker exec \
   -e COUCHDB_DATABASE=vault_work \
   -e PASSPHRASE=another_strong_passphrase \
-  obsidian-livesync-couchdb \
+  docker-obsidian-livesync-couchdb \
   deno run --allow-env --allow-net /scripts/generate_setupuri.ts
 ```
 

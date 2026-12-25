@@ -6,7 +6,7 @@ Guide for deploying this single shared CouchDB 3.5.1 container and hosting **mul
 
 ## 1. Architecture & Prerequisites
 
-- **One CouchDB container** (`obsidian-livesync-couchdb`) serves all vaults.
+- **One CouchDB container** (`docker-obsidian-livesync-couchdb`) serves all vaults.
 - **One public HTTPS endpoint** (`SERVER_URL`, e.g. `https://sync.example.com`) routed through Nginx Proxy Manager (NPM) over the external `proxy_net` Docker network.
 - **One CouchDB database per vault** (`vault_main`, `vault_work`, `vault_personal`, etc.), each with its own end-to-end encryption `PASSPHRASE` and (optionally) its own CouchDB user.
 
@@ -43,7 +43,7 @@ Set at minimum:
 ```bash
 GIT_HASH=$(git rev-parse --short HEAD) docker compose up -d --build
 ```
-*(In Dockge, add the stack at `/opt/stacks/docker-obsidian-livesync-couchdb` with stack name matching `COMPOSE_PROJECT_NAME=obsidian-livesync-couchdb`; Dockge injects `GIT_HASH` automatically.)*
+*(In Dockge, add the stack at `/opt/stacks/docker-docker-obsidian-livesync-couchdb` with stack name matching `COMPOSE_PROJECT_NAME=docker-obsidian-livesync-couchdb`; Dockge injects `GIT_HASH` automatically.)*
 
 On first boot, `docker-entrypoint-init.sh` waits for CouchDB, enables single-node mode, creates `_users`, and applies all LiveSync CouchDB settings from `couchdb-init.sh`.
 
@@ -51,7 +51,7 @@ On first boot, `docker-entrypoint-init.sh` waits for CouchDB, enables single-nod
 Create a Proxy Host on `proxy_net`:
 - **Domain Names:** `sync.example.com` (must match `SERVER_URL`)
 - **Scheme:** `http`
-- **Forward Hostname / IP:** `obsidian-livesync-couchdb`
+- **Forward Hostname / IP:** `docker-obsidian-livesync-couchdb`
 - **Forward Port:** `5984`
 - **Websockets Support:** Enabled
 - **SSL:** Valid TLS certificate + **Force SSL**, **HTTP/2 Support**, **HSTS**
@@ -88,7 +88,7 @@ Use this when only you own all vaults and devices.
 
 1. **Create the vault database** *(optional — LiveSync can auto-create it with admin credentials, but pre-creating verifies connectivity immediately)*:
    ```bash
-   docker exec obsidian-livesync-couchdb sh -c '
+   docker exec docker-obsidian-livesync-couchdb sh -c '
      curl -fsS -u "${COUCHDB_USER}:${COUCHDB_PASSWORD}" \
        -X PUT "http://127.0.0.1:5984/vault_work"
    '
@@ -99,7 +99,7 @@ Use this when only you own all vaults and devices.
    docker exec \
      -e COUCHDB_DATABASE=vault_work \
      -e PASSPHRASE='separate_strong_e2e_passphrase' \
-     obsidian-livesync-couchdb \
+     docker-obsidian-livesync-couchdb \
      deno run --allow-env --allow-net /scripts/generate_setupuri.ts
    ```
 
@@ -116,7 +116,7 @@ Use this when you want credentials on one device/vault to be unable to read or m
 
 1. **Create the vault database:**
    ```bash
-   docker exec obsidian-livesync-couchdb sh -c '
+   docker exec docker-obsidian-livesync-couchdb sh -c '
      curl -fsS -u "${COUCHDB_USER}:${COUCHDB_PASSWORD}" \
        -X PUT "http://127.0.0.1:5984/vault_work"
    '
@@ -124,7 +124,7 @@ Use this when you want credentials on one device/vault to be unable to read or m
 
 2. **Create a dedicated non-admin CouchDB user in `_users`:**
    ```bash
-   docker exec obsidian-livesync-couchdb sh -c '
+   docker exec docker-obsidian-livesync-couchdb sh -c '
      curl -fsS -u "${COUCHDB_USER}:${COUCHDB_PASSWORD}" \
        -X PUT "http://127.0.0.1:5984/_users/org.couchdb.user:vault_work_user" \
        -H "Content-Type: application/json" \
@@ -134,7 +134,7 @@ Use this when you want credentials on one device/vault to be unable to read or m
 
 3. **Restrict the vault database to that user via `_security`:**
    ```bash
-   docker exec obsidian-livesync-couchdb sh -c '
+   docker exec docker-obsidian-livesync-couchdb sh -c '
      curl -fsS -u "${COUCHDB_USER}:${COUCHDB_PASSWORD}" \
        -X PUT "http://127.0.0.1:5984/vault_work/_security" \
        -H "Content-Type: application/json" \
@@ -150,7 +150,7 @@ Use this when you want credentials on one device/vault to be unable to read or m
      -e COUCHDB_PASSWORD='STRONG_USER_PASSWORD' \
      -e COUCHDB_DATABASE=vault_work \
      -e PASSPHRASE='separate_strong_e2e_passphrase' \
-     obsidian-livesync-couchdb \
+     docker-obsidian-livesync-couchdb \
      deno run --allow-env --allow-net /scripts/generate_setupuri.ts
    ```
 
@@ -173,7 +173,7 @@ Use this when you want credentials on one device/vault to be unable to read or m
 
 ### List all vault databases
 ```bash
-docker exec obsidian-livesync-couchdb sh -c '
+docker exec docker-obsidian-livesync-couchdb sh -c '
   curl -fsS -u "${COUCHDB_USER}:${COUCHDB_PASSWORD}" "http://127.0.0.1:5984/_all_dbs"
 '
 ```
@@ -181,7 +181,7 @@ docker exec obsidian-livesync-couchdb sh -c '
 
 ### Delete a vault database
 ```bash
-docker exec obsidian-livesync-couchdb sh -c '
+docker exec docker-obsidian-livesync-couchdb sh -c '
   curl -fsS -u "${COUCHDB_USER}:${COUCHDB_PASSWORD}" \
     -X DELETE "http://127.0.0.1:5984/vault_old"
 '

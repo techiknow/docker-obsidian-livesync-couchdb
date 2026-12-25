@@ -9,8 +9,8 @@ services:
       dockerfile: Dockerfile
       args:
         GIT_HASH: ${GIT_HASH:-}
-    image: obsidian-livesync-couchdb:${GIT_HASH:-local}
-    container_name: ${COMPOSE_PROJECT_NAME:-obsidian-livesync-couchdb}
+    image: docker-obsidian-livesync-couchdb:${GIT_HASH:-local}
+    container_name: ${COMPOSE_PROJECT_NAME:-docker-obsidian-livesync-couchdb}
     restart: unless-stopped
     env_file:
       - path: .env
